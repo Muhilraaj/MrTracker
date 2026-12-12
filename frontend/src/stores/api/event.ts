@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 
-import type { Event, EventParameters } from '../../types/types';
+import type { ActionOutcomes, Completion, Event, EventParameters } from '../../types/types';
 import moment from 'moment';
 
 type EventUpdate = Pick<Event, 'actionId' | 'status' | 'eventDate'>;
@@ -12,6 +12,16 @@ export const eventApi = createApi({
   baseQuery: fetchBaseQuery({ baseUrl: `/api/events`, credentials: 'include' }),
   tagTypes: ['Events'],
   endpoints: (builder) => ({
+    getOutcomes: builder.query<ActionOutcomes, Required<EventParameters>>({
+      query: (params) => ({ url: '/outcomes', params }),
+      providesTags: ['Events'],
+    }),
+    getCompletion: builder.query<Record<string, Completion>, Required<EventParameters>>({
+      query: (params) => ({ url: '/completion', params }),
+      // This also depends on action schedule changes made on the management page.
+      keepUnusedDataFor: 0,
+      providesTags: ['Events'],
+    }),
     getEvents: builder.query<Record<string, Event[]>, EventParameters | null>({
       query: (params) => ({ url: '/range', params: { ...params } }),
       providesTags: ['Events'],
@@ -41,4 +51,7 @@ export const eventApi = createApi({
   }),
 });
 
-export const { useGetEventsQuery, useGetTodayEventsQuery, usePostEventMutation, usePostEventsMutation } = eventApi;
+export const {
+  useGetEventsQuery, useGetTodayEventsQuery, usePostEventMutation, usePostEventsMutation,
+  useGetOutcomesQuery, useGetCompletionQuery,
+} = eventApi;
