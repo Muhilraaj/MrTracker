@@ -9,6 +9,7 @@ interface Action {
     priority: boolean;
     createdDate: string | null;
     activeFromDate: string | null;
+    inactivePeriods?: { start: string; end: string | null }[] | null;
 }
 
 interface Event {
@@ -38,6 +39,9 @@ interface EventParameters {
     startDate?: string;
     endDate?: string;
 }
+
+export type ActionOutcomes = Record<string, { completed: string[]; cancelled: string[] }>;
+export type Completion = { completed: number; total: number };
 
 interface ToDoProps {
     eventActionDTO: EventActionDTO;
