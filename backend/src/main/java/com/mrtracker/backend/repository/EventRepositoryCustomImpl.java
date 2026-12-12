@@ -1,6 +1,7 @@
 package com.mrtracker.backend.repository;
 
 import com.mrtracker.backend.model.Event;
+import com.mrtracker.backend.model.ActionOutcomes;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -43,8 +44,6 @@ public class EventRepositoryCustomImpl implements EventRepositoryCustom {
                 aggregation, "events", Document.class
         ).getMappedResults();
 
-        System.out.println(results);
-
         Map<String, List<Event>> groupedMap = new LinkedHashMap<>();
         for (Document doc : results) {
             String eventDate = doc.getString("_id");
@@ -56,6 +55,25 @@ public class EventRepositoryCustomImpl implements EventRepositoryCustom {
         }
 
         return groupedMap;
+    }
+
+    @Override
+    public Map<String, ActionOutcomes> getOutcomes(Instant startDate, Instant endDate) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("eventDate").gte(startDate).lte(endDate)
+                        .and("status").in(10, 30).and("actionId").ne(null)),
+                Aggregation.project("actionId", "status")
+                        .and(DateOperators.DateToString.dateOf("eventDate").toString("%Y-%m-%d")).as("day"),
+                Aggregation.group("actionId", "status").addToSet("day").as("days"));
+
+        Map<String, ActionOutcomes> outcomes = new HashMap<>();
+        for (Document row : mongoTemplate.aggregate(aggregation, "events", Document.class)) {
+            Document key = row.get("_id", Document.class);
+            var action = outcomes.computeIfAbsent(key.get("actionId").toString(), id -> new ActionOutcomes());
+            var days = key.get("status", Number.class).intValue() == 30 ? action.completed() : action.cancelled();
+            days.addAll(row.getList("days", String.class));
+        }
+        return outcomes;
     }
 
     @Override

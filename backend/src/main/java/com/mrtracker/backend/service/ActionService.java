@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -67,6 +68,9 @@ public class ActionService {
         action.setSequence(resolveSequence(request.getSequence()));
         action.setCreatedDate(now);
         action.setActiveFromDate(resolveActiveFromDate(request.getActiveFromDate(), now));
+        if (!action.getActive()) {
+            action.setInactivePeriods(List.of(new Action.InactivePeriod(Instant.EPOCH, null)));
+        }
 
         return actionRepo.save(action);
     }
@@ -85,13 +89,31 @@ public class ActionService {
             action.setSequence(resolveSequence(request.getSequence()));
         }
         if (request.getActive() != null) {
-            action.setActive(request.getActive());
+            setActivity(action, request.getActive(), startOfUtcDay(Instant.now()));
         }
         if (request.getActiveFromDate() != null) {
             action.setActiveFromDate(toStartOfUtcDay(request.getActiveFromDate()));
         }
 
         return actionRepo.save(action);
+    }
+
+    static void setActivity(Action action, boolean active, Instant today) {
+        if (active == Boolean.TRUE.equals(action.getActive())) return;
+
+        var periods = action.getInactivePeriods() == null
+                ? new ArrayList<Action.InactivePeriod>() : new ArrayList<>(action.getInactivePeriods());
+        if (!active) {
+            periods.add(new Action.InactivePeriod(today, null));
+        } else {
+            // Older inactive actions have no known stop date. Do not manufacture missed days.
+            Instant start = periods.isEmpty() ? Instant.EPOCH : periods.removeLast().start();
+            if (start.isBefore(today)) {
+                periods.add(new Action.InactivePeriod(start, today));
+            }
+        }
+        action.setInactivePeriods(periods);
+        action.setActive(active);
     }
 
     private int resolveSequence(Integer sequence) {
@@ -153,7 +175,14 @@ public class ActionService {
     }
 
     private boolean isVisibleAsOf(Action action, Instant asOfInstant) {
-        return !effectiveActiveFromDate(action).isAfter(asOfInstant);
+        return !effectiveActiveFromDate(action).isAfter(asOfInstant) && isScheduled(action, asOfInstant);
+    }
+
+    static boolean isScheduled(Action action, Instant day) {
+        var periods = action.getInactivePeriods();
+        if (periods == null || periods.isEmpty()) return Boolean.TRUE.equals(action.getActive());
+        return periods.stream().noneMatch(period -> !day.isBefore(period.start())
+                && (period.end() == null || day.isBefore(period.end())));
     }
 
     private Instant effectiveActiveFromDate(Action action) {

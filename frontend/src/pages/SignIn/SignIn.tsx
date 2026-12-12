@@ -8,7 +8,7 @@ import Link from '@mui/material/Link';
 import Grid from '@mui/material/Grid';
 import Box from '@mui/material/Box';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import Typography from '@mui/material/Typography';
+import Typography, { type TypographyProps } from '@mui/material/Typography';
 import Container from '@mui/material/Container';
 import { ThemeProvider } from '@mui/material/styles';
 import theme from '../../assets/theme';
@@ -20,7 +20,7 @@ import { useDispatch } from 'react-redux';
 import CircularProgress from '@mui/material/CircularProgress';
 
 
-function Copyright(props: any) {
+function Copyright(props: TypographyProps) {
   return (
     <Typography variant="body2" color="text.secondary" align="center" {...props}>
       {'Copyright © '}
@@ -54,8 +54,7 @@ export default function SignIn() {
       setInterval(() => {
         navigate('/page/login');
       }, resp.expiryMinutes * 60 * 1000);
-    } catch (err: any) {
-      // Error handling is done in useEffect
+    } catch {
       dispatch(showSnackbar({ message: `Login failed`, type: 'error' }));
     }
   };

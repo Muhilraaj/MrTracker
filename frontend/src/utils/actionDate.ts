@@ -22,8 +22,14 @@ export const getActionActiveFromDateKey = (action: Action): string => {
   return getDateFromObjectId(action.id) ?? '1970-01-01';
 };
 
+export function isActionScheduled(action: Action, dateKey: string) {
+  if (!action.inactivePeriods?.length) return action.active;
+  return !action.inactivePeriods.some(({ start, end }) =>
+    dateKey >= start.slice(0, 10) && (!end || dateKey < end.slice(0, 10)));
+}
+
 export const isActionVisibleOnDate = (action: Action, dateKey: string): boolean =>
-  getActionActiveFromDateKey(action) <= dateKey;
+  getActionActiveFromDateKey(action) <= dateKey && isActionScheduled(action, dateKey);
 
 export const formatActiveFromDateForRequest = (action: Action): string =>
   getActionActiveFromDateKey(action);
